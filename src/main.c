@@ -197,9 +197,10 @@ int main(int argc, char** argv) {
     const char* saves = getenv("LSD_SAVES");
     // --aspect W:H, --resolution N, --scale MODE, --pace N, --smooth on|off,
     // --frame-rate N|display, --draw-distance N, --dither on|off,
-    // --colour console|full, --geometry console|precise|perspective (or
-    // LSD_ASPECT, LSD_RESOLUTION, LSD_SCALE, LSD_PACE, LSD_SMOOTH,
-    // LSD_FRAME_RATE, LSD_DRAW_DISTANCE, LSD_DITHER, LSD_COLOUR, LSD_GEOMETRY):
+    // --colour console|full, --geometry console|precise|perspective,
+    // --occlusion off|subtle|strong (or LSD_ASPECT, LSD_RESOLUTION, LSD_SCALE,
+    // LSD_PACE, LSD_SMOOTH, LSD_FRAME_RATE, LSD_DRAW_DISTANCE, LSD_DITHER,
+    // LSD_COLOUR, LSD_GEOMETRY, LSD_OCCLUSION):
     // the picture and the dream's pacing, over settings.ini (src/settings.c).
     SettingArgs settings = {0};
     Settings_FromEnv(&settings);

@@ -192,6 +192,12 @@ The command line and the environment win over it (the table under
   perspective too. Sprites, the 2D and anything the game places itself
   stay on whole pixels. Needs a build with `LSD_PRECISE_GEOMETRY` (the
   default; see "Building").
+- `occlusion = off` (`--occlusion`, `LSD_OCCLUSION`): `subtle` or `strong`
+  shades the 3D softly where surfaces meet, in corners and under things
+  standing on the ground (screen-space ambient occlusion); the console's
+  lighting has none. It costs the graphics card about 1 ms (`subtle`) to
+  2 ms (`strong`) a frame at `resolution = 6`. Not yet on Windows, nor
+  with OpenGL ES; needs a build with `LSD_PRECISE_GEOMETRY`.
 
 ## Pace
 
@@ -344,6 +350,7 @@ Options, all optional:
 | `--dither on\|off` | `LSD_DITHER` | the console's dither pattern, `on` (default) or `off` ("Picture") |
 | `--colour console\|full` | `LSD_COLOUR` | 15-bit colour (`console`, default) or 24-bit (`full`) ("Picture") |
 | `--geometry MODE` | `LSD_GEOMETRY` | `console` (default), `precise` or `perspective` ("Picture") |
+| `--occlusion MODE` | `LSD_OCCLUSION` | `off` (default), `subtle` or `strong` ("Picture") |
 | `--frames N` | | exit after N frames (for tests) |
 | | `LSD_VSYNC` | frame pacing: `auto`, `on` (the display's VSync), `off` (psyz's own limiter), `limitless` |
 | | `LSD_DEBUG_PORT` | psyz's debug server on 127.0.0.1 at that port (screenshots, input) |
@@ -406,7 +413,8 @@ The options are under "Running a release".
 
 `-DLSD_PRECISE_GEOMETRY=OFF` builds without the `geometry` setting's
 `precise` and `perspective` (psyz then keeps no precise vertices beside the
-console's, and `geometry` is always `console`); it is on by default.
+console's, `geometry` is always `console` and `occlusion` always `off`); it
+is on by default.
 
 The 32-bit build (i686) plays as the 64-bit one does (checked tick for
 tick and frame for frame, `docs/design.md`); it keeps the PS1's 4-byte

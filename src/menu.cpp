@@ -488,6 +488,11 @@ void PictureSection() {
         {"precise", "precise", "between pixels"},
         {"perspective", "perspective", "and true textures"},
     };
+    static const Choice occlusions[] = {
+        {"off", "off", "the PS1's"},
+        {"subtle", "subtle", "soft shade in corners"},
+        {"strong", "strong", "darker"},
+    };
     static const Choice resolutions[] = {
         {"1", "1x  320x240", "the PS1's"}, {"2", "2x  640x480"},   {"3", "3x  960x720"},
         {"4", "4x 1280x960"},              {"5", "5x 1600x1200"},  {"6", "6x 1920x1440"},
@@ -508,6 +513,7 @@ void PictureSection() {
     Check(SETTING_DITHER, "DITHER", "the PS1's 4x4");
     Combo(SETTING_COLOUR, "COLOUR", colours, SDL_arraysize(colours));
     Combo(SETTING_GEOMETRY, "GEOMETRY", geometries, SDL_arraysize(geometries));
+    Combo(SETTING_OCCLUSION, "OCCLUSION", occlusions, SDL_arraysize(occlusions));
 }
 
 void DreamSection() {
