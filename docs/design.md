@@ -1269,3 +1269,109 @@ port's, 4 MB a half (`FarDayTaskOnInit`), given back before its
   turning run at 16:9, draw distance 4, `soft`: shots within 51 pixels of
   x86_64's), Windows x86_64 (MinGW, built, not run), with only the two
   old "function called through a non-compatible type" warnings.
+
+## Ambient occlusion (task 26, 2026-10-13)
+
+`occlusion = off | subtle | strong` (`--occlusion`, `LSD_OCCLUSION`, the
+menu's PICTURE section). The console lights the 3D from its vertex colours
+alone, so nothing darkens where a rock stands on the gravel, where a wall
+meets the ground or in a room's corners. `subtle` and `strong` add that:
+screen-space ambient occlusion, from a depth buffer psyz builds beside
+VRAM. `off` is the default and draws what it always did.
+
+### Where the depth comes from
+
+The PS1 has no depth buffer, and the GPU only sees screen positions. psyz's
+GTE already works out each vertex's true view depth for precise geometry
+(task 20: `PreciseProject`, filed by the address the SXY is stored to and
+looked up when the packet is queued). Ambient occlusion turns that on for
+depth alone (`precise_depth`, set by `Psyz_VideoSetAmbientOcclusion`), so it works at
+every `geometry`: with `console` the corners stay on whole pixels and only
+their depth is used. A polygon all of whose vertices have a depth carries
+it in the vertex's `w`; any other (2D, sprites, a vertex behind the eye, a
+packet the game copied in C) has none. The GTE also records the
+projection it used (H, OFX, OFY and widescreen's X scale) so the AO pass
+can turn a pixel and its depth back into a view-space position.
+
+### Drawing it
+
+- psx.frag writes a second target the size of the render target
+  (RGBA16F): the depth, split into what a half float holds and the
+  rest, with alpha 1 to write it. Transparent texels and semi-transparent
+  pixels write all zeros, so the blend keeps what is under them; a polygon
+  without depth writes 0 (no depth). OpenGL 3.3 has no blend state per
+  target, but with alpha 0 or 1 the colour's own blend modes keep or
+  replace the depth as wanted (a subtractive polygon's second, opaque pass
+  writes its opaque texels).
+- A VRAM area the game clears, loads (the movies) or copies into loses its
+  depth: it no longer holds polygons of ours.
+- At present, a full-screen pass computes the occlusion of the displayed
+  picture: 16 samples in the hemisphere around each pixel's normal, out to
+  the radius, a sample covered when the depth buffer there is in front of
+  it by more than a bias (3 % of the radius plus 1 % of the depth), counted
+  less when the cover is far beyond the radius. A second pass blurs it over
+  4 x 4 pixels among neighbours at about the same depth (the samples are
+  turned by a 4 x 4 ordered pattern, so the blur averages it away and the
+  picture is stable from frame to frame) and darkens the picture with it,
+  into a texture the window is drawn from instead of VRAM.
+- `subtle` is a radius of 700 view units at strength 1, `strong` 900 at
+  1.8 (a map cell is 2048).
+
+The game never sees any of it: the GTE's registers and every word it
+stores, the packets and VRAM keep the console's values; the darkened
+picture exists only on its way to the window. `/screenshot` on the debug
+server still reads VRAM, so it shows the picture without the shading.
+
+### Seams
+
+Natural World's ground first showed thin dark lines along some polygon
+edges. The depth there (the scratch tool read it back) has no gap: two
+polygons meet with a slight fold, and along the seam the depth is off by
+40 to 60 units (about 0.5 %), where a subdivided polygon's edge meets an
+undivided one's. A seam pixel took its normal from the neighbour nearer in
+depth, often across the seam, and came out tilted by up to 54 degrees, so
+its samples went into the ground. The normal is now taken from the side
+whose two pixels, carried on in a line, land nearer the pixel's own depth
+(the side on the same polygon), and a pixel farther than both its
+neighbours on an axis by over 0.5 % (a true one-pixel crack showing what is
+behind) takes their depth. With both, the lines are gone and the real
+folds keep a faint, wide shade.
+
+### What it can't do
+
+- Sprites and the 2D get no shading, and don't shade what is behind them.
+- The picture's SXY are taken to start at the display area's corner (the
+  game draws each buffer with its offset there, as double-buffered games
+  do).
+- Off with psyz's horizontal draw grid (`Psyz_GpuSetHorizontalGrid`; the
+  game doesn't use it) and with OpenGL ES (no 16-bit float target there).
+- The D3D12 shaders come from Microsoft's Linux DXC release (v1.9.2609;
+  the system's dxc crashes on psx.vert), as in task 19. Its output for the
+  unchanged clear.frag differs from the committed header only in the
+  compiler's version metadata (`dxc -dumpbin`), so that one is kept.
+
+### Checked
+
+- Kyoto day 5 spawn 2/0, resolution 4 (full-size scratch captures of the
+  picture after the shading): the rock's foot, the wall's foot and the
+  courtyard's corners shaded; the sky, the floating umbrella and the
+  sparkle untouched. The intro movie and the title menu untouched. OpenGL
+  (Xvfb) against Vulkan: the same but for what moves on frame time.
+- Natural World day 9 spawn 3/30, 16:9 with `perspective`: no lines along
+  the ground's seams after the fix above.
+- Lockstep (x86_64 Debug, Kyoto day 5 spawn 2/0, 16:9, resolution 6,
+  smooth, turning and walking, a STATE line every tick): `off` against
+  `strong`, identical over 1 488 ticks (the run linked into Natural World
+  on the way).
+- Cost (RelWithDebInfo, radv, resolution 6, the uncapped frame rate with
+  the dream clock frozen on one view in Kyoto): 0.43 ms a frame `off`,
+  1.44 ms `subtle`, 2.36 ms `strong`.
+- Builds: x86_64 Debug, RelWithDebInfo and OpenGL, i686 RelWithDebInfo,
+  x86_64 with `LSD_PRECISE_GEOMETRY=OFF`, Windows x86_64 (MinGW, built, not
+  run), with only the two old warnings. The Windows build under Wine
+  (D3D12 through vkd3d, on Xvfb with Mesa's software present), the first
+  dream's room at resolution 4: `strong` shades its corners and the
+  ceiling's edges, `off` doesn't. psyz's tests (Debug): 440 passed
+  with Vulkan; with OpenGL on Xvfb 438 passed and 2 failed
+  (`dither::dithering_flat_blending_on`, `dither::dithering_sprite_off`),
+  which fail the same on the fork's `main`.

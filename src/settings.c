@@ -11,6 +11,7 @@
 //   dither = on             the console's 4x4 dither pattern, or off
 //   colour = console        console (15-bit) | full (24-bit, no dither)
 //   geometry = console      console | precise | perspective
+//   occlusion = off         off | subtle | strong (creases and contacts shaded)
 //   volume = 100            the whole sound, 0 to 100 %
 //   music_volume = 100      the music, 0 to 100 %
 //   effects_volume = 100    the sound effects, 0 to 100 %
@@ -18,12 +19,15 @@
 //   interpolation = console console (gaussian) | cubic | sinc
 // The command line (--aspect, --resolution, --scale, --pace, --smooth,
 // --frame-rate, --draw-distance, --fog, --dither, --colour, --geometry,
-// --volume, --music-volume, --effects-volume, --movie-volume,
+// --occlusion, --volume, --music-volume, --effects-volume, --movie-volume,
 // --interpolation) and the environment (LSD_ASPECT, LSD_RESOLUTION,
 // LSD_SCALE, LSD_PACE, LSD_SMOOTH, LSD_FRAME_RATE, LSD_DRAW_DISTANCE,
-// LSD_FOG, LSD_DITHER, LSD_COLOUR, LSD_GEOMETRY, LSD_VOLUME,
+// LSD_FOG, LSD_DITHER, LSD_COLOUR, LSD_GEOMETRY, LSD_OCCLUSION, LSD_VOLUME,
 // LSD_MUSIC_VOLUME, LSD_EFFECTS_VOLUME, LSD_MOVIE_VOLUME,
 // LSD_INTERPOLATION) win over the file.
+//
+// Occlusion changes what is shown only (psyz's Psyz_VideoSetAmbientOcclusion
+// darkens the picture on its way to the window; VRAM keeps the console's).
 //
 // The volumes and the interpolation change what is heard only (psyz's
 // Psyz_SpuSetGroupGain and the like): the SPU's registers, envelopes and
@@ -59,13 +63,14 @@ typedef struct {
     int dither;
     PsyzColorDepth colour;
     PsyzGeometry geometry;
+    int occlusion; // 0 off, 1 subtle, 2 strong
     int volume[4]; // whole, music, effects, movies: 0 to 100
     PsyzSpuInterp interpolation;
 } Settings;
 
 static const Settings sDefaults = {
     "4:3", 1, PSYZ_SCALE_SHARP, 14, 1, PACING_FRAME_RATE_CONSOLE, 1, 0, 1,
-    PSYZ_COLOR_DEPTH_15, PSYZ_GEOMETRY_CONSOLE, {100, 100, 100, 100}, PSYZ_SPU_INTERP_GAUSS,
+    PSYZ_COLOR_DEPTH_15, PSYZ_GEOMETRY_CONSOLE, 0, {100, 100, 100, 100}, PSYZ_SPU_INTERP_GAUSS,
 };
 
 #define STR_(x) #x
@@ -92,6 +97,7 @@ static const struct {
     {"dither", "--dither", "LSD_DITHER", "on or off"},
     {"colour", "--colour", "LSD_COLOUR", "console or full"},
     {"geometry", "--geometry", "LSD_GEOMETRY", "console, precise or perspective"},
+    {"occlusion", "--occlusion", "LSD_OCCLUSION", "off, subtle or strong"},
     {"volume", "--volume", "LSD_VOLUME", "0 to 100"},
     {"music_volume", "--music-volume", "LSD_MUSIC_VOLUME", "0 to 100"},
     {"effects_volume", "--effects-volume", "LSD_EFFECTS_VOLUME", "0 to 100"},
@@ -113,12 +119,13 @@ static const struct {
 static const char sDefaultFile[] =
     "# LSD: Dream Emulator settings. The command line (--aspect, --resolution,\n"
     "# --scale, --pace, --smooth, --frame-rate, --draw-distance, --fog,\n"
-    "# --dither, --colour, --geometry, --volume, --music-volume,\n"
+    "# --dither, --colour, --geometry, --occlusion, --volume, --music-volume,\n"
     "# --effects-volume, --movie-volume, --interpolation) and the environment\n"
     "# (LSD_ASPECT, LSD_RESOLUTION, LSD_SCALE, LSD_PACE, LSD_SMOOTH,\n"
     "# LSD_FRAME_RATE, LSD_DRAW_DISTANCE, LSD_FOG, LSD_DITHER, LSD_COLOUR,\n"
-    "# LSD_GEOMETRY, LSD_VOLUME, LSD_MUSIC_VOLUME, LSD_EFFECTS_VOLUME,\n"
-    "# LSD_MOVIE_VOLUME, LSD_INTERPOLATION) win over this file.\n"
+    "# LSD_GEOMETRY, LSD_OCCLUSION, LSD_VOLUME, LSD_MUSIC_VOLUME,\n"
+    "# LSD_EFFECTS_VOLUME, LSD_MOVIE_VOLUME, LSD_INTERPOLATION) win over this\n"
+    "# file.\n"
     "# Delete it to get the defaults back.\n"
     "\n"
     "# The dream's width:height. 4:3 is the console's picture; a wider one,\n"
@@ -171,6 +178,11 @@ static const char sDefaultFile[] =
     "# precise: the corners where they fall between pixels. perspective:\n"
     "# precise, and the textures in perspective.\n"
     "geometry = console\n"
+    "\n"
+    "# off: the console's picture. subtle, strong: the 3D shaded softly where\n"
+    "# surfaces meet, in corners and under things standing on the ground\n"
+    "# (ambient occlusion).\n"
+    "occlusion = off\n"
     "\n"
     "# Volumes, 0 to 100 (%): all the sound, then the music, the sound\n"
     "# effects and the movies' sound within it. 100 is the console's.\n"
@@ -315,6 +327,24 @@ static int ParseVolume(const char* s, int* out) {
     return 0;
 }
 
+static const char* const sOcclusions[] = {"off", "subtle", "strong"};
+
+// Each occlusion's radius (view units: a map cell is 2048) and strength.
+static const struct {
+    int radius;
+    float strength;
+} sOcclusionParams[] = {{0, 0.0f}, {700, 1.0f}, {900, 1.8f}};
+
+static int ParseOcclusion(const char* s, int* out) {
+    for (int i = 0; i < (int)SDL_arraysize(sOcclusions); i++) {
+        if (SDL_strcasecmp(s, sOcclusions[i]) == 0) {
+            *out = i;
+            return 0;
+        }
+    }
+    return -1;
+}
+
 static const char* const sInterpolations[] = {"console", "cubic", "sinc"};
 
 static int ParseInterpolation(const char* s, PsyzSpuInterp* out) {
@@ -352,6 +382,8 @@ static int Parse(SettingId id, const char* s, Settings* set) {
         return ParseColour(s, &set->colour);
     case SETTING_GEOMETRY:
         return ParseGeometry(s, &set->geometry);
+    case SETTING_OCCLUSION:
+        return ParseOcclusion(s, &set->occlusion);
     case SETTING_VOLUME:
     case SETTING_MUSIC_VOLUME:
     case SETTING_EFFECTS_VOLUME:
@@ -409,6 +441,9 @@ static void Format(SettingId id, const Settings* set, char* out, size_t size) {
         break;
     case SETTING_GEOMETRY:
         SDL_strlcpy(out, sGeometries[set->geometry], size);
+        break;
+    case SETTING_OCCLUSION:
+        SDL_strlcpy(out, sOcclusions[set->occlusion], size);
         break;
     case SETTING_VOLUME:
     case SETTING_MUSIC_VOLUME:
@@ -501,6 +536,12 @@ static void Apply(SettingId id) {
         if (Psyz_VideoSetGeometry(sSet.geometry) != 0) {
             fprintf(stderr, "lsd: geometry: this build has only the console's "
                             "(LSD_PRECISE_GEOMETRY is off)\n");
+        }
+        break;
+    case SETTING_OCCLUSION:
+        if (Psyz_VideoSetAmbientOcclusion(sOcclusionParams[sSet.occlusion].radius,
+                                          sOcclusionParams[sSet.occlusion].strength) != 0) {
+            fprintf(stderr, "lsd: occlusion: not in this build (LSD_PRECISE_GEOMETRY is off)\n");
         }
         break;
     case SETTING_VOLUME:
@@ -603,7 +644,10 @@ int Settings_Accepts(SettingId id, const char* value) {
     if (sFrom[id] != NULL || Parse(id, value, &set) != 0) {
         return 0;
     }
-    return id != SETTING_GEOMETRY || set.geometry == PSYZ_GEOMETRY_CONSOLE || sGeometryBuilt;
+    if (id == SETTING_GEOMETRY) {
+        return set.geometry == PSYZ_GEOMETRY_CONSOLE || sGeometryBuilt;
+    }
+    return id != SETTING_OCCLUSION || set.occlusion == 0 || sGeometryBuilt;
 }
 
 int Settings_Set(SettingId id, const char* value) {
