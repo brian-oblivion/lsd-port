@@ -17,10 +17,9 @@ drawing only.
 
 ## Open
 
-- D3D12 (Windows): its shaders need a DXC that runs here
-  (`shaders/build_shaders.sh`; Microsoft's Linux release, a download the
-  operator has to allow). Until then `NO_AO_SHADERS` keeps ambient
-  occlusion off there.
+- D3D12 (Windows): done 2026-10-14, the operator allowing the download of
+  Microsoft's Linux DXC (v1.9.2609) for `shaders/build_shaders.sh`; seen
+  working under Wine.
 - Whether to keep it, and the two strengths, are the operator's call
   after trying it.
 - Possible later: a half-resolution pass if it costs too much at 8x, and

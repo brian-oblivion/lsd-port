@@ -181,7 +181,7 @@ static const char sDefaultFile[] =
     "\n"
     "# off: the console's picture. subtle, strong: the 3D shaded softly where\n"
     "# surfaces meet, in corners and under things standing on the ground\n"
-    "# (ambient occlusion). Not yet in the Windows build.\n"
+    "# (ambient occlusion).\n"
     "occlusion = off\n"
     "\n"
     "# Volumes, 0 to 100 (%): all the sound, then the music, the sound\n"

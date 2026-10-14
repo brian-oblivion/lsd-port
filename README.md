@@ -196,8 +196,8 @@ The command line and the environment win over it (the table under
   shades the 3D softly where surfaces meet, in corners and under things
   standing on the ground (screen-space ambient occlusion); the console's
   lighting has none. It costs the graphics card about 1 ms (`subtle`) to
-  2 ms (`strong`) a frame at `resolution = 6`. Not yet on Windows, nor
-  with OpenGL ES; needs a build with `LSD_PRECISE_GEOMETRY`.
+  2 ms (`strong`) a frame at `resolution = 6`. Not with OpenGL ES; needs a
+  build with `LSD_PRECISE_GEOMETRY`.
 
 ## Pace
 

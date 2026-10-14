@@ -1344,10 +1344,11 @@ folds keep a faint, wide shade.
   game draws each buffer with its offset there, as double-buffered games
   do).
 - Off with psyz's horizontal draw grid (`Psyz_GpuSetHorizontalGrid`; the
-  game doesn't use it), with OpenGL ES (no 16-bit float target there), and
-  on Windows until the D3D12 shaders are built: the system's DXC crashes
-  on psx.vert, and Microsoft's Linux DXC used for task 19 is not on this
-  machine any more. The setting is accepted there and does nothing.
+  game doesn't use it) and with OpenGL ES (no 16-bit float target there).
+- The D3D12 shaders come from Microsoft's Linux DXC release (v1.9.2609;
+  the system's dxc crashes on psx.vert), as in task 19. Its output for the
+  unchanged clear.frag differs from the committed header only in the
+  compiler's version metadata (`dxc -dumpbin`), so that one is kept.
 
 ### Checked
 
@@ -1367,7 +1368,10 @@ folds keep a faint, wide shade.
   1.44 ms `subtle`, 2.36 ms `strong`.
 - Builds: x86_64 Debug, RelWithDebInfo and OpenGL, i686 RelWithDebInfo,
   x86_64 with `LSD_PRECISE_GEOMETRY=OFF`, Windows x86_64 (MinGW, built, not
-  run), with only the two old warnings. psyz's tests (Debug): 440 passed
+  run), with only the two old warnings. The Windows build under Wine
+  (D3D12 through vkd3d, on Xvfb with Mesa's software present), the first
+  dream's room at resolution 4: `strong` shades its corners and the
+  ceiling's edges, `off` doesn't. psyz's tests (Debug): 440 passed
   with Vulkan; with OpenGL on Xvfb 438 passed and 2 failed
   (`dither::dithering_flat_blending_on`, `dither::dithering_sprite_off`),
   which fail the same on the fork's `main`.

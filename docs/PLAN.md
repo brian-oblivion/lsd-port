@@ -236,8 +236,8 @@ answered in that list; the operator approved it on 2026-10-02.
     where surfaces meet, in corners and under what stands on the ground:
     screen-space ambient occlusion from the depth psyz's GTE projects for
     each vertex, at any `geometry`, drawn on the picture on its way to the
-    window (psyz's `Psyz_VideoSetAmbientOcclusion`, Vulkan and OpenGL; not
-    D3D12 until its shaders are built, nor GLES). VRAM and everything the
+    window (psyz's `Psyz_VideoSetAmbientOcclusion`, Vulkan, D3D12 and
+    OpenGL; not GLES). VRAM and everything the
     game reads stay the console's; lockstep shows identical state.
     `docs/design.md` ("Ambient occlusion").
   - `mouse-look`: dropped by the operator (2026-10-04).
